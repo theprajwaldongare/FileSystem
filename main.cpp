@@ -20,6 +20,18 @@ string mkdir(FSNode* currentDir,string dirName){
     return "";
 }
 
+string touch(FSNode* currentDir, string fileName){
+    if(currentDir->children.find(fileName) != currentDir->children.end()){
+        return "touch: cannot create file '" + fileName + "': already exists\n";
+    }
+
+    FSNode* newFile = new FSNode(fileName,FILE_TYPE,currentDir);
+
+    currentDir->children[fileName] = newFile;
+
+    return "";
+}
+
 int main() {
     
     FSNode* root = new FSNode("/", DIR_TYPE);
