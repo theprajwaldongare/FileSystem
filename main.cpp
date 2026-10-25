@@ -32,19 +32,31 @@ string touch(FSNode* currentDir, string fileName){
     return "";
 }
 
+string ls(FSNode* currentDir){
+    string output = "";
+
+    for (const auto& [key, value] : currentDir->children) {
+        output += key + "  ";
+    }
+
+    return output + "\n";
+}
+
 int main() {
     
     FSNode* root = new FSNode("/", DIR_TYPE);
 
     FSNode* currentDirectory = root;
 
-    string output = mkdir(currentDirectory,"documents")
-
+    string output = mkdir(currentDirectory,"documents");
+    string outputnext = mkdir(currentDirectory,"images");
+    
     if (output != "") {
         cout << output;
-    } else {
+    }else {
         cout << "Folder created \n";
     }
+    cout << ls(currentDirectory);
 
     return 0;
 }
