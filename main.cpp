@@ -1,5 +1,7 @@
 #include <iostream>
 #include <string>
+#include <vector>
+#include <algorithm>
 #include "fs_node.h"
 
 using namespace std;
@@ -42,6 +44,31 @@ string ls(FSNode* currentDir){
     return output + "\n";
 }
 
+string pwd(FSNode* currentDir){
+
+    if (currentDir->name == "/") {
+        return "/\n";
+    }
+
+    vector<string> result;
+    FSNode* temp = currentDir;
+
+    while(temp!=nullptr && temp->name != "/"){
+        result.push_back(temp->name);
+        temp = temp->parent;
+    }
+    reverse(result.begin(), result.end());
+
+    string output = "";
+
+    for(int i=0;i<result.size();i++){
+        output += "/" + result[i];
+    }
+
+    return output + "\n";
+
+}
+
 int main() {
     
     FSNode* root = new FSNode("/", DIR_TYPE);
@@ -57,6 +84,7 @@ int main() {
         cout << "Folder created \n";
     }
     cout << ls(currentDirectory);
+    cout << pwd(currentDirectory);
 
     return 0;
 }
