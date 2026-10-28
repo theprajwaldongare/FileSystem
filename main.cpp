@@ -3,8 +3,14 @@
 #include <vector>
 #include <algorithm>
 #include "fs_node.h"
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+#include <sstream>
 
 using namespace std;
+
+const char* SocketPath = "/tmp/fs_socket";
 
 string mkdir(FSNode* currentDir,string dirName){
     
@@ -72,19 +78,97 @@ string pwd(FSNode* currentDir){
 int main() {
     
     FSNode* root = new FSNode("/", DIR_TYPE);
+    FSNode* currentDir = root;
 
-    FSNode* currentDirectory = root;
+    int serverFd = socket(AF_UNIX,SOCK_STREAM,0);
 
-    string output = mkdir(currentDirectory,"documents");
-    string outputnext = mkdir(currentDirectory,"images");
-    
-    if (output != "") {
-        cout << output;
-    }else {
-        cout << "Folder created \n";
+    unlink(SocketPath);
+
+    struct sockaddr_un server_addr;
+    server_addr.sun_family = AF_UNIX;
+    strcpy(server_addr.sun_path,SocketPath);
+
+    bind(serverFd,(struct sockaddr*)&server_addr, sizeof(server_addr));
+
+    listen(serverFd,5);
+
+    cout << "[Server] Listening on " << SocketPath << "...\n";
+
+    int clientSocket = accept(serverFd,NULL,NULL);
+    cout << "[Server] A client shell connected\n";
+
+    char buffer[1024];
+    while(true){
+        memset(buffer,0,sizeof(buffer));
+
+        int bytesRead = read(clientSocket,buffer,sizeof(buffer));
+        // if(bytesRead<=0) break;
+        if (bytesRead <= 0) {
+            cout << "[Server] Client disconnected.\n";
+            break; 
+        }
+
+        string raw_input(buffer);
+
+        stringstream ss(raw_input);
+        string command;
+        string arg;
+
+        ss >> command;
+        ss >> arg;
+
+        string response = "";
+
+        if(command=="mkdir"){
+            if(arg.empty()){
+                response="mkdir: missing operand\n";
+            }else{
+                response=mkdir(currentDir,arg);
+            }
+        } else if(command=="ls"){
+            response=ls(currentDir);
+        } else if(command=="pwd"){
+            response=pwd(currentDir);
+        } else if(command=="touch"){
+            if(arg.empty()){
+                response="touch: missing file name\n";
+            }else{
+                response=touch(currentDir,arg);
+            }
+        } else{
+            response="Command not found: " + command + "\n";
+        }
+
+        if (response == "") {
+        response = "SILENT"; 
+        }
+
+        write(clientSocket, response.c_str(), response.length());
+
+        // string command(buffer);
+        // cout << "[Server] Received command: " << command << "\n";
+
+        // // TODO:
+
+        // string response = "Server executed: " + command;
+        // write(clientSocket,response.c_str(),response.length());
     }
-    cout << ls(currentDirectory);
-    cout << pwd(currentDirectory);
 
+    
+
+    // string output = mkdir(currentDirectory,"documents");
+    // string outputnext = mkdir(currentDirectory,"images");
+    
+    // if (output != "") {
+    //     cout << output;
+    // }else {
+    //     cout << "Folder created \n";
+    // }
+    // cout << ls(currentDirectory);
+    // cout << pwd(currentDirectory);
+
+    close(clientSocket);
+    close(serverFd);
+    unlink(SocketPath);
     return 0;
 }
