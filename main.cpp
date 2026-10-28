@@ -46,6 +46,9 @@ string ls(FSNode* currentDir){
     for (const auto& [key, value] : currentDir->children) {
         output += key + "  ";
     }
+    if (output.empty()) {
+        return "";
+    }
 
     return output + "\n";
 }
@@ -73,6 +76,40 @@ string pwd(FSNode* currentDir){
 
     return output + "\n";
 
+}
+
+string cd(FSNode*& currentDir,string folderName){
+    // either in root or child
+    if(folderName=="../" || folderName==".."){
+        if(currentDir->parent!=nullptr){
+            currentDir=currentDir->parent;
+        }
+    } else if (folderName==" " || folderName==""){
+        while(currentDir->name!="/"){
+            currentDir=currentDir->parent;
+        }
+    } else{
+        auto it = currentDir->children.find(folderName);
+
+        if(it != currentDir->children.end()){
+            if(it->second->type==DIR_TYPE){
+                currentDir=it->second;
+            }else{
+                return "cd: not a directory\n";
+            }
+        } else{
+            return "cd: No such directory\n";
+        }
+    }
+
+    
+    // else if(currentDir->children[folderName]){
+    //         currentDir=currentDir->children[folderName];
+    // } else{
+    //     return "cd: No directory find";
+    // }
+    
+    return "";
 }
 
 int main() {
@@ -135,6 +172,8 @@ int main() {
             }else{
                 response=touch(currentDir,arg);
             }
+        } else if(command=="cd"){
+            response=cd(currentDir,arg);
         } else{
             response="Command not found: " + command + "\n";
         }
