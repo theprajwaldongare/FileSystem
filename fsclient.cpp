@@ -44,14 +44,16 @@ int main(){
         // cout << "\033[1;32m@fs:\033[0m\033[1;34m" << path << "\033[0m$ ";
 
         if(isatty(STDOUT_FILENO)){
-            cout << "\033[1;32m@fs:\033[0m\033[1;34m" << path << "\033[0m$ ";
+            cout << "\033[1;32muser@fs:\033[0m\033[1;34m" << path << "\033[0m$ ";
         } else {
-            // for auto output to some txt file...
-            cout << "@fs:" << path << "$ ";
+            // for auto output to some txt file... nothing so that it doesn't look like a prompt in the file
+            cout << "";
+            // cout << "@fs:" << path << "$ ";
         }
 
         // cout<< "fs> ";
-        getline(cin,input);
+        // getline(cin,input);
+        if (!getline(cin, input)) break; // for handling EOF
 
         if(input=="exit") break;
         if(input.empty()) continue;

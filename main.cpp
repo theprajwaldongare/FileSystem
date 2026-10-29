@@ -53,6 +53,32 @@ string ls(FSNode* currentDir){
     return output + "\n";
 }
 
+string ls_l(FSNode* currentDir) {
+    string output = "";
+
+    int total_size = 0;
+    for (const auto& [key, value] : currentDir->children) {
+        total_size += value->size;
+    }
+    output += "total " + to_string(total_size / 1024) + "\n"; 
+
+    for (const auto& [key, value] : currentDir->children) {
+
+        string permissions = (value->type == DIR_TYPE) ? "drwxr-xr-x" : "-rw-r--r--";
+        
+        string linksOwnerGroup = " 1 user user "; // 1 as its in RAM only 
+        
+        string sizeStr = to_string(value->size);
+        while (sizeStr.length() < 6) sizeStr = " " + sizeStr; 
+
+        output += permissions + linksOwnerGroup + sizeStr + " " + value->creationTime + " " + key + "\n";
+    }
+
+    if (output == "total 0\n") return ""; 
+
+    return output;
+}
+
 string pwd(FSNode* currentDir){
 
     if (currentDir->name == "/") {
@@ -163,7 +189,11 @@ int main() {
                 response=mkdir(currentDir,arg);
             }
         } else if(command=="ls"){
-            response=ls(currentDir);
+            if(arg=="-l"){
+                response=ls_l(currentDir);
+            } else{
+                response=ls(currentDir);
+            }
         } else if(command=="pwd"){
             response=pwd(currentDir);
         } else if(command=="touch"){
