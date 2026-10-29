@@ -129,12 +129,27 @@ string cd(FSNode*& currentDir,string folderName){
     }
 
     
-    // else if(currentDir->children[folderName]){
-    //         currentDir=currentDir->children[folderName];
-    // } else{
-    //     return "cd: No directory find";
-    // }
-    
+    return "";
+}
+
+string rm(FSNode* currentDir, string targetName, bool isRec){
+    auto it = currentDir->children.find(targetName);
+
+    if(it==currentDir->children.end()){
+        return "rm: cannot remove '" + targetName + "': No such file\n";
+    }
+
+    FSNode* targetNode = it->second;
+
+    if(targetNode->type == DIR_TYPE && !isRec){
+        // rm only remove files
+        return "rm: cannot remove '" + targetName + "': Is a directory\n";
+    }
+
+    delete targetNode;
+
+    currentDir->children.erase(it);
+
     return "";
 }
 
@@ -183,28 +198,55 @@ int main() {
         string response = "";
 
         if(command=="mkdir"){
+
             if(arg.empty()){
                 response="mkdir: missing operand\n";
             }else{
                 response=mkdir(currentDir,arg);
             }
+
         } else if(command=="ls"){
+
             if(arg=="-l"){
                 response=ls_l(currentDir);
             } else{
                 response=ls(currentDir);
             }
+
         } else if(command=="pwd"){
             response=pwd(currentDir);
+
         } else if(command=="touch"){
+
             if(arg.empty()){
                 response="touch: missing file name\n";
             }else{
                 response=touch(currentDir,arg);
             }
+
         } else if(command=="cd"){
             response=cd(currentDir,arg);
-        } else{
+
+        } else if (command == "rm") {
+            if (arg == "-rf") {
+                string targetFolder;
+                ss >> targetFolder; 
+                
+                if (targetFolder.empty()) {
+                    response = "rm: missing operand\n";
+                } else {
+                    response = rm(currentDir, targetFolder, true);
+                }
+            } else {
+                if (arg.empty()) {
+                    response = "rm: missing operand\n";
+                } else {
+                    response = rm(currentDir, arg, false);
+                }
+            }
+        }
+
+         else{
             response="Command not found: " + command + "\n";
         }
 

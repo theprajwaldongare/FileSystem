@@ -39,4 +39,10 @@ struct FSNode {
         // dt.pop_back();
         // creationTime = dt;
     }
+
+    ~FSNode(){
+        for (auto& [key, childNode] : children) {
+            delete childNode;
+        }
+    }
 };
