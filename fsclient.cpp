@@ -27,7 +27,30 @@ int main(){
     char buffer[1024];
 
     while(true){
-        cout<< "fs> ";
+
+        // for showing ..changing address due to cd ... 
+        write(clientSocket,"pwd",3);
+        memset(buffer,0,sizeof(buffer));
+        read(clientSocket,buffer,sizeof(buffer));
+
+        string path(buffer);
+        if(!path.empty() && path.back() == '\n'){
+            path.pop_back();
+        }
+
+        // cout<<"fs: "<<path<<"$ ";
+        
+        // colorful 
+        // cout << "\033[1;32m@fs:\033[0m\033[1;34m" << path << "\033[0m$ ";
+
+        if(isatty(STDOUT_FILENO)){
+            cout << "\033[1;32m@fs:\033[0m\033[1;34m" << path << "\033[0m$ ";
+        } else {
+            // for auto output to some txt file...
+            cout << "@fs:" << path << "$ ";
+        }
+
+        // cout<< "fs> ";
         getline(cin,input);
 
         if(input=="exit") break;
