@@ -9,6 +9,9 @@
 #include <sstream>
 #include <thread>
 #include <mutex>
+#include <csignal>
+#include <cstdlib> 
+#include <fcntl.h> 
 
 using namespace std;
 
@@ -101,7 +104,7 @@ string pwd(FSNode* currentDir){
 
     string output = "";
 
-    for(int i=0;i<result.size();i++){
+    for(size_t i=0;i<result.size();i++){
         output += "/" + result[i];
     }
 
@@ -243,8 +246,114 @@ void eachClient(int clientSocket) {
     close(clientSocket);
 }
 
+void writeString(int fd, const string& str) {
+    int len = str.length();
+    write(fd, &len, sizeof(int));
+    write(fd, str.c_str(), len);
+}
+
+string readString(int fd) {
+    int len;
+    if (read(fd, &len, sizeof(int)) <= 0) return "";
+    
+    char* buf = new char[len + 1];
+    read(fd, buf, len);
+    buf[len] = '\0';
+    
+    string result(buf);
+    delete[] buf;
+    return result;
+}
+
+void saveData(FSNode* node, int fd) {
+
+    write(fd, &node->type, sizeof(NodeType));
+    write(fd, &node->size, sizeof(int));
+    
+
+    writeString(fd, node->name);
+    writeString(fd, node->creationTime);
+
+
+    int numChildren = node->children.size();
+    write(fd, &numChildren, sizeof(int));
+
+    for (auto& [key, child] : node->children) {
+        saveData(child, fd);
+    }
+}
+
+FSNode* loadData(int fd, FSNode* parent) {
+    NodeType type;
+    if (read(fd, &type, sizeof(NodeType)) <= 0) return nullptr; 
+
+    int size;
+    read(fd, &size, sizeof(int));
+    
+    string name = readString(fd);
+    string ctime = readString(fd);
+    
+    FSNode* node = new FSNode(name, type, parent);
+    
+    node->size = size;
+    node->creationTime = ctime;
+
+
+    int numChildren;
+    read(fd, &numChildren, sizeof(int));
+
+    for (int i = 0; i < numChildren; i++) {
+        FSNode* child = loadData(fd, node);
+        if (child != nullptr) {
+            node->children[child->name] = child;
+        }
+    }
+    
+    return node;
+}
+
+void closeServer(int sig){
+    
+    fsLock.lock();
+
+    int fd=open("fsData.bin",O_WRONLY | O_CREAT | O_TRUNC,0644);
+
+    if(fd!=-1){
+        saveData(root,fd);
+        cout << "[Server] Data saved\n";
+        close(fd);
+
+    } else{
+        cout << "cant save file";
+    }
+
+    fsLock.unlock();
+
+    unlink(SocketPath);
+
+    cout << "Server closed\n";
+
+    exit(0);
+
+
+}
+
+
+
 int main() {
-    root = new FSNode("/", DIR_TYPE);
+
+    signal(SIGINT, closeServer);
+
+    int fd=open("fsData.bin",O_RDONLY);
+
+    if (fd != -1) {
+        cout << "[Server] Restoring file system...\n";
+        root = loadData(fd, nullptr);
+        close(fd);
+    } else {
+        root = new FSNode("/", DIR_TYPE);
+    }
+
 
     int serverFd = socket(AF_UNIX, SOCK_STREAM, 0);
     unlink(SocketPath);

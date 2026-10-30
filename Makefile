@@ -1,13 +1,16 @@
-all: server client
+CXX = g++
+CXXFLAGS = -std=c++17 -pthread
 
-server: main.cpp
-	g++ main.cpp -o fs
-	./fs
+SERVER = server
+CLIENT = client
 
-client: fsclient.cpp
-	g++ fsclient.cpp -o fc
-	./fc
+all: $(SERVER) $(CLIENT)
 
-fsserver: fsserver.cpp
-	g++ fsserver.cpp -o realfs
-	./realfs
+$(SERVER): fsserver.cpp
+	$(CXX) $(CXXFLAGS) fsserver.cpp -o $(SERVER)
+
+$(CLIENT): fsclient.cpp
+	$(CXX) $(CXXFLAGS) fsclient.cpp -o $(CLIENT)
+
+clean:
+	rm -f $(SERVER) $(CLIENT) fsData.bin
