@@ -20,22 +20,6 @@ const char* SocketPath = "/tmp/fs_socket";
 mutex fsLock; 
 FSNode* root = nullptr;
 
-// string mkdir(FSNode* currentDir,string dirName){
-    
-//     // location or maybe name ..but where the slash? like /home?? or only home entered by user?
-
-//     if(currentDir->children.find(dirName) != currentDir->children.end()){
-//         return "mkdir: cannot create directory '" + dirName + "': already exists\n";
-//     }
-
-//     FSNode* newFolder = new FSNode(dirName,DIR_TYPE,currentDir);
-
-//     // add new folder to parent 
-//     currentDir->children[dirName] = newFolder;
-
-//     return "";
-// }
-
 string mkdir(FSNode* currentDir, string path) {
     if (path.empty()) return "mkdir: missing operand\n";
 
@@ -83,17 +67,6 @@ string mkdir(FSNode* currentDir, string path) {
     return "";
 }
 
-// string touch(FSNode* currentDir, string fileName){
-//     if(currentDir->children.find(fileName) != currentDir->children.end()){
-//         return "touch: cannot create file '" + fileName + "': already exists\n";
-//     }
-
-//     FSNode* newFile = new FSNode(fileName,FILE_TYPE,currentDir);
-
-//     currentDir->children[fileName] = newFile;
-
-//     return "";
-// }
 
 string touch(FSNode* currentDir, string path) {
     if (path.empty()) return "touch: missing file name\n";
@@ -144,44 +117,6 @@ string touch(FSNode* currentDir, string path) {
     return "";
 }
 
-// string ls(FSNode* currentDir){
-//     string output = "";
-
-//     for (const auto& [key, value] : currentDir->children) {
-//         output += key + "  ";
-//     }
-//     if (output.empty()) {
-//         return "";
-//     }
-
-//     return output + "\n";
-// }
-
-// string ls_l(FSNode* currentDir) {
-//     string output = "";
-
-//     int total_size = 0;
-//     for (const auto& [key, value] : currentDir->children) {
-//         total_size += value->size;
-//     }
-//     output += "total " + to_string(total_size / 1024) + "\n"; 
-
-//     for (const auto& [key, value] : currentDir->children) {
-
-//         string permissions = (value->type == DIR_TYPE) ? "drwxr-xr-x" : "-rw-r--r--";
-        
-//         string linksOwnerGroup = " 1 user user "; // 1 as its in RAM only 
-        
-//         string sizeStr = to_string(value->size);
-//         while (sizeStr.length() < 6) sizeStr = " " + sizeStr; 
-
-//         output += permissions + linksOwnerGroup + sizeStr + " " + value->creationTime + " " + key + "\n";
-//     }
-
-//     if (output == "total 0\n") return ""; 
-
-//     return output;
-// }
 
 string ls(FSNode* currentDir, string path, bool showHeader) {
     FSNode* targetDir = currentDir;
@@ -301,33 +236,6 @@ string pwd(FSNode* currentDir){
 
 }
 
-// string cd(FSNode*& currentDir,string folderName){
-//     // either in parent root or child
-//     if(folderName=="../" || folderName==".."){
-//         if(currentDir->parent!=nullptr){
-//             currentDir=currentDir->parent;
-//         }
-//     } else if (folderName==" " || folderName==""){
-//         while(currentDir->name!="/"){
-//             currentDir=currentDir->parent;
-//         }
-//     } else{
-//         auto it = currentDir->children.find(folderName);
-
-//         if(it != currentDir->children.end()){
-//             if(it->second->type==DIR_TYPE){
-//                 currentDir=it->second;
-//             }else{
-//                 return "cd: not a directory\n";
-//             }
-//         } else{
-//             return "cd: No such directory\n";
-//         }
-//     }
-
-    
-//     return "";
-// }
 
 string cd(FSNode*& currentDir, string path) {
 
@@ -351,7 +259,6 @@ string cd(FSNode*& currentDir, string path) {
             pathParts.push_back(part);
         }
     }
-
 
     for (size_t i = 0; i < pathParts.size(); i++) {
         string currentPart = pathParts[i];
@@ -380,32 +287,9 @@ string cd(FSNode*& currentDir, string path) {
         }
     }
 
-
     currentDir = traverseDir;
-    
     return "";
 }
-
-// string rm(FSNode* currentDir, string targetName, bool isRec){
-//     auto it = currentDir->children.find(targetName);
-
-//     if(it==currentDir->children.end()){
-//         return "rm: cannot remove '" + targetName + "': No such file\n";
-//     }
-
-//     FSNode* targetNode = it->second;
-
-//     if(targetNode->type == DIR_TYPE && !isRec){
-//         // rm only remove files
-//         return "rm: cannot remove '" + targetName + "': Is a directory\n";
-//     }
-
-//     delete targetNode;
-
-//     currentDir->children.erase(it);
-
-//     return "";
-// }
 
 string rm(FSNode* currentDir, string path, bool isRec) {
     if (path.empty() || path == "/") {
@@ -450,9 +334,7 @@ string rm(FSNode* currentDir, string path, bool isRec) {
         }
     }
 
-
     string targetName = pathParts.back();
-    
 
     if (targetName == "." || targetName == "..") {
         return "rm: refusing to remove '.' or '..' directory\n";
@@ -469,7 +351,6 @@ string rm(FSNode* currentDir, string path, bool isRec) {
     if (targetNode->type == DIR_TYPE && !isRec) {
         return "rm: cannot remove '" + path + "': Is a directory\n";
     }
-
 
     delete targetNode; 
     traverseDir->children.erase(it);
@@ -523,12 +404,6 @@ void eachClient(int clientSocket) {
             }
 
         } else if (command == "ls") {
-
-            // if(arg=="-l"){
-            //     response=ls_l(currentDir);
-            // } else{
-            //     response=ls(currentDir);
-            // }
 
             bool is_l = false;
             vector<string> ls_args;
@@ -595,22 +470,6 @@ void eachClient(int clientSocket) {
             response = cd(currentDir, arg);
 
         } else if (command == "rm") {
-            // if (arg == "-rf") {
-            //     string targetFolder;
-            //     ss >> targetFolder; 
-                
-            //     if (targetFolder.empty()) {
-            //         response = "rm: missing operand\n";
-            //     } else {
-            //         response = rm(currentDir, targetFolder, true);
-            //     }
-            // } else {
-            //     if (arg.empty()) {
-            //         response = "rm: missing operand\n";
-            //     } else {
-            //         response = rm(currentDir, arg, false);
-            //     }
-            // }
 
             bool isRec = false;
             vector<string> targets;
@@ -682,11 +541,9 @@ void saveData(FSNode* node, int fd) {
 
     write(fd, &node->type, sizeof(NodeType));
     write(fd, &node->size, sizeof(int));
-    
 
     writeString(fd, node->name);
     writeString(fd, node->creationTime);
-
 
     int numChildren = node->children.size();
     write(fd, &numChildren, sizeof(int));
@@ -747,8 +604,6 @@ void closeServer(int sig){
     cout << "Server closed\n";
 
     exit(0);
-
-
 }
 
 
