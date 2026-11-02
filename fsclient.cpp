@@ -1,5 +1,6 @@
 #include <iostream>
 #include <string>
+#include <cstring>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -17,7 +18,7 @@ int main(){
     strcpy(server_addr.sun_path,SOCKET_PATH);
 
     if(connect(clientSocket,(struct sockaddr*)&server_addr,sizeof(server_addr))==-1){
-        cout << "Error: Server is not running! Start fsserver first.\n";
+        cout << "Error: Server is not running, Start fsserver first.\n";
         return 1;
     }
 

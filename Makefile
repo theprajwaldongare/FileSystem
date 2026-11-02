@@ -1,12 +1,12 @@
 CXX = g++
 CXXFLAGS = -std=c++17 -pthread
 
-SERVER = server
-CLIENT = client
+SERVER = fsserver
+CLIENT = fsclient
 
 all: $(SERVER) $(CLIENT)
 
-$(SERVER): fsserver.cpp
+$(SERVER): fsserver.cpp fs_node.h
 	$(CXX) $(CXXFLAGS) fsserver.cpp -o $(SERVER)
 
 $(CLIENT): fsclient.cpp

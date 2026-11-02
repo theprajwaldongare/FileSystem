@@ -1,5 +1,6 @@
 #include <iostream>
 #include <string>
+#include <cstring>
 #include <vector>
 #include <algorithm>
 #include "fs_node.h"
@@ -43,6 +44,13 @@ string mkdir(FSNode* currentDir, string path) {
 
     for (size_t i = 0; i < pathParts.size() - 1; i++) {
         string currentPart = pathParts[i];
+
+        // mkdir . and ..
+        if (currentPart == ".") continue;
+        if (currentPart == "..") {
+            if (traverseDir->parent != nullptr) traverseDir = traverseDir->parent;
+            continue;
+        }
         
         if (traverseDir->children.find(currentPart) != traverseDir->children.end()) {
             if (traverseDir->children[currentPart]->type == DIR_TYPE) {
@@ -92,6 +100,12 @@ string touch(FSNode* currentDir, string path) {
     // traverse for every folder except last
     for (size_t i = 0; i < pathParts.size() - 1; i++) {
         string currentPart = pathParts[i];
+
+        if (currentPart == ".") continue;
+        if (currentPart == "..") {
+            if (traverseDir->parent != nullptr) traverseDir = traverseDir->parent;
+            continue;
+        }
         
         if (traverseDir->children.find(currentPart) != traverseDir->children.end()) {
             if (traverseDir->children[currentPart]->type == DIR_TYPE) {
@@ -108,7 +122,7 @@ string touch(FSNode* currentDir, string path) {
     string targetName = pathParts.back();
     
     if (traverseDir->children.find(targetName) != traverseDir->children.end()) {
-        return "touch: cannot create file '" + targetName + "': already exists\n";
+        return "";
     }
 
     FSNode* newFile = new FSNode(targetName, FILE_TYPE, traverseDir);
@@ -291,7 +305,7 @@ string cd(FSNode*& currentDir, string path) {
     return "";
 }
 
-string rm(FSNode* currentDir, string path, bool isRec) {
+string rm(FSNode*& currentDir, string path, bool isRec) {
     if (path.empty() || path == "/") {
         return "rm: cannot remove '" + path + "': Permission denied\n";
     }
@@ -350,6 +364,15 @@ string rm(FSNode* currentDir, string path, bool isRec) {
 
     if (targetNode->type == DIR_TYPE && !isRec) {
         return "rm: cannot remove '" + path + "': Is a directory\n";
+    }
+
+    FSNode* temp = currentDir;
+    while (temp != nullptr) {
+        if (temp == targetNode) {
+            currentDir = traverseDir;
+            break;
+        }
+        temp = temp->parent;
     }
 
     delete targetNode; 
@@ -484,7 +507,7 @@ void eachClient(int clientSocket) {
             string extraToken;
             while (ss >> extraToken) {
 
-                if (extraToken == "-rf") {
+                if (extraToken == "-rf" || extraToken == "-r") {
                     isRec = true;
                 } else {
                     targets.push_back(extraToken);
@@ -611,6 +634,7 @@ void closeServer(int sig){
 int main() {
 
     signal(SIGINT, closeServer);
+    signal(SIGTERM, closeServer);
 
     int fd=open("fsData.bin",O_RDONLY);
 
