@@ -20,6 +20,7 @@ const char* SocketPath = "/tmp/fs_socket";
 
 mutex fsLock; 
 FSNode* root = nullptr;
+vector<FSNode**> activeClients;
 
 string mkdir(FSNode* currentDir, string path) {
     if (path.empty()) return "mkdir: missing operand\n";
@@ -366,14 +367,18 @@ string rm(FSNode*& currentDir, string path, bool isRec) {
         return "rm: cannot remove '" + path + "': Is a directory\n";
     }
 
-    FSNode* temp = currentDir;
-    while (temp != nullptr) {
-        if (temp == targetNode) {
-            currentDir = traverseDir;
-            break;
+
+    for (FSNode** clientDirPtr : activeClients) {
+        FSNode* temp = *clientDirPtr;
+        while (temp != nullptr) {
+            if (temp == targetNode) {
+                *clientDirPtr = traverseDir;
+                break;
+            }
+            temp = temp->parent;
         }
-        temp = temp->parent;
     }
+    
 
     delete targetNode; 
     traverseDir->children.erase(it);
@@ -383,7 +388,11 @@ string rm(FSNode*& currentDir, string path, bool isRec) {
 
 void eachClient(int clientSocket) {
     
-    FSNode* currentDir = root; 
+    FSNode* currentDir = root;
+
+    fsLock.lock();
+    activeClients.push_back(&currentDir);
+    fsLock.unlock();
 
     char buffer[1024];
     while (true) {
@@ -537,6 +546,13 @@ void eachClient(int clientSocket) {
         }
         write(clientSocket, response.c_str(), response.length());
     }
+
+    fsLock.lock();
+    auto it = find(activeClients.begin(), activeClients.end(), &currentDir);
+    if (it != activeClients.end()) {
+        activeClients.erase(it);
+    }
+    fsLock.unlock();
 
     close(clientSocket);
 }
