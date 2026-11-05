@@ -22,208 +22,125 @@ mutex fsLock;
 FSNode* root = nullptr;
 vector<FSNode**> activeClients;
 
-string mkdir(FSNode* currentDir, string path) {
-    if (path.empty()) return "mkdir: missing operand\n";
+// For ../ and nested path
+FSNode* traversePath(FSNode* currentDir, string path, string& targetName, string& errorMsg, bool stopAtParent) {
+    if (path.empty()) return currentDir;
 
-    FSNode* traverseDir = currentDir;
-
-    if (path[0] == '/') {
-        traverseDir = root; 
-    }
-
+    FSNode* traverseDir = (path[0] == '/') ? root : currentDir;
+    
     stringstream ss(path);
     string part;
     vector<string> pathParts;
-
     while (getline(ss, part, '/')) {
-        if (!part.empty()) {
-            pathParts.push_back(part);
-        }
+        if (!part.empty()) pathParts.push_back(part);
     }
 
-    if (pathParts.empty()) return "";
+    if (pathParts.empty()) {
+        targetName = "";
+        return traverseDir;
+    }
 
-    for (size_t i = 0; i < pathParts.size() - 1; i++) {
+    size_t limit = stopAtParent ? pathParts.size() - 1 : pathParts.size();
+    
+    for (size_t i = 0; i < limit; i++) {
         string currentPart = pathParts[i];
-
-        // mkdir . and ..
         if (currentPart == ".") continue;
         if (currentPart == "..") {
             if (traverseDir->parent != nullptr) traverseDir = traverseDir->parent;
             continue;
         }
         
-        if (traverseDir->children.find(currentPart) != traverseDir->children.end()) {
-            if (traverseDir->children[currentPart]->type == DIR_TYPE) {
-                traverseDir = traverseDir->children[currentPart];
+        auto it = traverseDir->children.find(currentPart);
+        if (it != traverseDir->children.end()) {
+            if (it->second->type == DIR_TYPE) {
+                traverseDir = it->second;
+            } else if (!stopAtParent && i == limit - 1) {
+                traverseDir = it->second; 
             } else {
-                return "mkdir: cannot create directory '" + path + "': Not a directory\n";
+                errorMsg = "Not a directory";
+                return nullptr;
             }
         } else {
-            return "mkdir: cannot create directory '" + path + "': No such file or directory\n";
+            errorMsg = "No such file or directory";
+            return nullptr;
         }
     }
-
-    string targetName = pathParts.back();
     
-    if (traverseDir->children.find(targetName) != traverseDir->children.end()) {
+    targetName = pathParts.back();
+    return traverseDir;
+}
+
+string mkdir(FSNode* currentDir, string path) {
+    string targetName, errorMsg;
+    FSNode* parentDir = traversePath(currentDir, path, targetName, errorMsg, true);
+    
+    if (!parentDir) return "mkdir: cannot create directory '" + path + "': " + errorMsg + "\n";
+    if (targetName.empty()) return ""; 
+    
+    if (parentDir->children.find(targetName) != parentDir->children.end()) {
         return "mkdir: cannot create directory '" + path + "': File exists\n";
     }
-
-    FSNode* newFolder = new FSNode(targetName, DIR_TYPE, traverseDir);
-    traverseDir->children[targetName] = newFolder;
-
+    
+    parentDir->children[targetName] = new FSNode(targetName, DIR_TYPE, parentDir);
     return "";
 }
 
 
 string touch(FSNode* currentDir, string path) {
-    if (path.empty()) return "touch: missing file name\n";
-
-    FSNode* traverseDir = currentDir;
-
-    if (path[0] == '/') {
-        traverseDir = root; 
-    }
-
-    stringstream ss(path);
-    string part;
-    vector<string> pathParts;
-
-    while (getline(ss, part, '/')) {
-        if (!part.empty()) {
-            pathParts.push_back(part);
-        }
-    }
-
-    if (pathParts.empty()) return "";
-
-    // traverse for every folder except last
-    for (size_t i = 0; i < pathParts.size() - 1; i++) {
-        string currentPart = pathParts[i];
-
-        if (currentPart == ".") continue;
-        if (currentPart == "..") {
-            if (traverseDir->parent != nullptr) traverseDir = traverseDir->parent;
-            continue;
-        }
-        
-        if (traverseDir->children.find(currentPart) != traverseDir->children.end()) {
-            if (traverseDir->children[currentPart]->type == DIR_TYPE) {
-                traverseDir = traverseDir->children[currentPart];
-            } else {
-                return "touch: cannot touch '" + path + "': Not a directory\n";
-            }
-        } else {
-            return "touch: cannot touch '" + path + "': No such file or directory\n";
-        }
-    }
-
-
-    string targetName = pathParts.back();
+    string targetName, errorMsg;
+    FSNode* parentDir = traversePath(currentDir, path, targetName, errorMsg, true);
     
-    if (traverseDir->children.find(targetName) != traverseDir->children.end()) {
-        return "";
-    }
-
-    FSNode* newFile = new FSNode(targetName, FILE_TYPE, traverseDir);
-    traverseDir->children[targetName] = newFile;
-
+    if (!parentDir) return "touch: cannot touch '" + path + "': " + errorMsg + "\n";
+    if (targetName.empty() || parentDir->children.find(targetName) != parentDir->children.end()) return "";
+    
+    parentDir->children[targetName] = new FSNode(targetName, FILE_TYPE, parentDir);
     return "";
 }
 
 
 string ls(FSNode* currentDir, string path, bool showHeader) {
+    string targetName, errorMsg;
     FSNode* targetDir = currentDir;
     
-
     if (!path.empty()) {
-        if (path[0] == '/') targetDir = root;
-        stringstream ss(path);
-        string part;
-        while (getline(ss, part, '/')) {
-            if (part.empty() || part == ".") continue;
-            if (part == "..") {
-                if (targetDir->parent != nullptr) targetDir = targetDir->parent;
-                continue;
-            }
-            if (targetDir->children.find(part) != targetDir->children.end()) {
-                if (targetDir->children[part]->type == FILE_TYPE) {
-                    return path + "\n";
-                }
-                targetDir = targetDir->children[part];
-            } else {
-                return "ls: cannot access '" + path + "': No such file or directory\n";
-            }
-        }
-    }
-
-
-    string output = "";
-    if (showHeader && !path.empty()) {
-        output += path + ":\n";
-    }
-
-    for (const auto& [key, value] : targetDir->children) {
-        output += key + "  ";
+        targetDir = traversePath(currentDir, path, targetName, errorMsg, false);
+        if (!targetDir) return "ls: cannot access '" + path + "': " + errorMsg + "\n";
+        if (targetDir->type == FILE_TYPE) return path + "\n";
     }
     
+    string output = (showHeader && !path.empty()) ? path + ":\n" : "";
+    for (const auto& [key, value] : targetDir->children) output += key + "  ";
+    
     if (output.empty() && !showHeader) return "";
-    if (output == path + ":\n") return output + "\n";
-
-    return output + "\n";
+    return output + (output.back() == '\n' ? "" : "\n");
 }
 
 string ls_l(FSNode* currentDir, string path, bool showHeader) {
+    string targetName, errorMsg;
     FSNode* targetDir = currentDir;
     
     if (!path.empty()) {
-        if (path[0] == '/') targetDir = root;
-        stringstream ss(path);
-        string part;
-        while (getline(ss, part, '/')) {
-            if (part.empty() || part == ".") continue;
-            if (part == "..") {
-                if (targetDir->parent != nullptr) targetDir = targetDir->parent;
-                continue;
-            }
-            if (targetDir->children.find(part) != targetDir->children.end()) {
-                if (targetDir->children[part]->type == FILE_TYPE) {
-                    
-                    FSNode* f = targetDir->children[part];
-                    string sizeStr = to_string(f->size);
-                    while (sizeStr.length() < 6) sizeStr = " " + sizeStr; 
-                    return "-rw-r--r-- 1 user user " + sizeStr + " " + f->creationTime + " " + path + "\n";
-                }
-                targetDir = targetDir->children[part];
-            } else {
-                return "ls: cannot access '" + path + "': No such file or directory\n";
-            }
+        targetDir = traversePath(currentDir, path, targetName, errorMsg, false);
+        if (!targetDir) return "ls: cannot access '" + path + "': " + errorMsg + "\n";
+        if (targetDir->type == FILE_TYPE) {
+            string sizeStr = to_string(targetDir->size);
+            while (sizeStr.length() < 6) sizeStr = " " + sizeStr; 
+            return "-rw-r--r-- 1 user user " + sizeStr + " " + targetDir->creationTime + " " + path + "\n";
         }
     }
 
-    string output = "";
-    if (showHeader && !path.empty()) {
-        output += path + ":\n";
-    }
-
+    string output = (showHeader && !path.empty()) ? path + ":\n" : "";
     int total_size = 0;
-    for (const auto& [key, value] : targetDir->children) {
-        total_size += value->size;
-    }
+    for (const auto& [key, value] : targetDir->children) total_size += value->size;
     output += "total " + to_string(total_size / 1024) + "\n"; 
 
     for (const auto& [key, value] : targetDir->children) {
-        string permissions = (value->type == DIR_TYPE) ? "drwxr-xr-x" : "-rw-r--r--";
-        string linksOwnerGroup = " 1 user user "; 
+        string perms = (value->type == DIR_TYPE) ? "drwxr-xr-x" : "-rw-r--r--";
         string sizeStr = to_string(value->size);
         while (sizeStr.length() < 6) sizeStr = " " + sizeStr; 
-        output += permissions + linksOwnerGroup + sizeStr + " " + value->creationTime + " " + key + "\n";
+        output += perms + " 1 user user " + sizeStr + " " + value->creationTime + " " + key + "\n";
     }
-
-    if (output == "total 0\n" || output == path + ":\ntotal 0\n") return showHeader ? output + "\n" : ""; 
-
-    return output;
+    return (output == "total 0\n" || output == path + ":\ntotal 0\n") ? (showHeader ? output + "\n" : "") : output;
 }
 
 string pwd(FSNode* currentDir){
@@ -253,136 +170,49 @@ string pwd(FSNode* currentDir){
 
 
 string cd(FSNode*& currentDir, string path) {
-
     if (path == " " || path == "" || path == "/") {
         currentDir = root; 
         return "";
     }
-
-    FSNode* traverseDir = currentDir;
+    string targetName, errorMsg;
+    FSNode* targetDir = traversePath(currentDir, path, targetName, errorMsg, false);
     
-    if (path[0] == '/') {
-        traverseDir = root;
-    }
-
-    stringstream ss(path);
-    string part;
-    vector<string> pathParts;
-
-    while (getline(ss, part, '/')) {
-        if (!part.empty()) {
-            pathParts.push_back(part);
-        }
-    }
-
-    for (size_t i = 0; i < pathParts.size(); i++) {
-        string currentPart = pathParts[i];
-        
-
-        if (currentPart == ".") {
-            continue; 
-        } 
-
-        else if (currentPart == "..") {
-            if (traverseDir->parent != nullptr) {
-                traverseDir = traverseDir->parent;
-            }
-        } 
-
-        else {
-            if (traverseDir->children.find(currentPart) != traverseDir->children.end()) {
-                if (traverseDir->children[currentPart]->type == DIR_TYPE) {
-                    traverseDir = traverseDir->children[currentPart];
-                } else {
-                    return "cd: " + path + ": Not a directory\n";
-                }
-            } else {
-                return "cd: " + path + ": No such file or directory\n";
-            }
-        }
-    }
-
-    currentDir = traverseDir;
+    if (!targetDir) return "cd: " + path + ": " + errorMsg + "\n";
+    if (targetDir->type != DIR_TYPE) return "cd: " + path + ": Not a directory\n";
+    
+    currentDir = targetDir;
     return "";
 }
 
-string rm(FSNode*& currentDir, string path, bool isRec) {
-    if (path.empty() || path == "/") {
-        return "rm: cannot remove '" + path + "': Permission denied\n";
-    }
-
-    FSNode* traverseDir = currentDir;
-    if (path[0] == '/') {
-        traverseDir = root;
-    }
-
-    stringstream ss(path);
-    string part;
-    vector<string> pathParts;
-
-    while (getline(ss, part, '/')) {
-        if (!part.empty()) {
-            pathParts.push_back(part);
-        }
-    }
-
-    if (pathParts.empty()) return "";
-
-
-    for (size_t i = 0; i < pathParts.size() - 1; i++) {
-        string currentPart = pathParts[i];
-        
-        if (currentPart == ".") continue;
-        if (currentPart == "..") {
-            if (traverseDir->parent != nullptr) traverseDir = traverseDir->parent;
-            continue;
-        }
-
-        if (traverseDir->children.find(currentPart) != traverseDir->children.end()) {
-            if (traverseDir->children[currentPart]->type == DIR_TYPE) {
-                traverseDir = traverseDir->children[currentPart];
-            } else {
-                return "rm: cannot remove '" + path + "': Not a directory\n";
-            }
-        } else {
-            return "rm: cannot remove '" + path + "': No such file or directory\n";
-        }
-    }
-
-    string targetName = pathParts.back();
-
-    if (targetName == "." || targetName == "..") {
-        return "rm: refusing to remove '.' or '..' directory\n";
-    }
-
-    auto it = traverseDir->children.find(targetName);
-    if (it == traverseDir->children.end()) {
-        return "rm: cannot remove '" + path + "': No such file or directory\n";
-    }
-
+string rm(FSNode* currentDir, string path, bool isRec) {
+    if (path.empty() || path == "/") return "rm: cannot remove '" + path + "': Permission denied\n";
+    
+    string targetName, errorMsg;
+    FSNode* parentDir = traversePath(currentDir, path, targetName, errorMsg, true);
+    
+    if (!parentDir) return "rm: cannot remove '" + path + "': " + errorMsg + "\n";
+    if (targetName == "." || targetName == "..") return "rm: refusing to remove '.' or '..' directory\n";
+    
+    auto it = parentDir->children.find(targetName);
+    if (it == parentDir->children.end()) return "rm: cannot remove '" + path + "': No such file or directory\n";
+    
     FSNode* targetNode = it->second;
-
-
-    if (targetNode->type == DIR_TYPE && !isRec) {
-        return "rm: cannot remove '" + path + "': Is a directory\n";
-    }
-
-
+    if (targetNode->type == DIR_TYPE && !isRec) return "rm: cannot remove '" + path + "': Is a directory\n";
+    
+    
     for (FSNode** clientDirPtr : activeClients) {
         FSNode* temp = *clientDirPtr;
         while (temp != nullptr) {
             if (temp == targetNode) {
-                *clientDirPtr = traverseDir;
+                *clientDirPtr = parentDir;
                 break;
             }
             temp = temp->parent;
         }
     }
     
-
     delete targetNode; 
-    traverseDir->children.erase(it);
-
+    parentDir->children.erase(it);
     return "";
 }
 
