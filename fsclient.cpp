@@ -39,22 +39,19 @@ int main(){
             path.pop_back();
         }
 
-        // cout<<"fs: "<<path<<"$ ";
-        
-        // colorful 
-        // cout << "\033[1;32m@fs:\033[0m\033[1;34m" << path << "\033[0m$ ";
 
         if(isatty(STDOUT_FILENO)){
+            // colorful 
             cout << "\033[1;32muser@fs:\033[0m\033[1;34m" << path << "\033[0m$ ";
         } else {
-            // for auto output to some txt file... nothing so that it doesn't look like a prompt in the file
-            cout << "";
+            // for color fails or auto output to some txt file... 
+            // nothing, so no color code prompt in the file
             // cout << "@fs:" << path << "$ ";
+            cout << "";
         }
 
-        // cout<< "fs> ";
-        // getline(cin,input);
-        if (!getline(cin, input)) break; // for handling EOF
+
+        if (!getline(cin, input)) break; // EOF
 
         if(input=="exit") break;
         if(input.empty()) continue;
@@ -70,7 +67,6 @@ int main(){
             cout<<serverReply;
         }
 
-        // cout << buffer << "\n";
     }
 
 

@@ -36,9 +36,7 @@ struct FSNode {
         } else {
             creationTime = fullTime;
         }
-        // string dt = ctime(&now);
-        // dt.pop_back();
-        // creationTime = dt;
+
     }
 
     ~FSNode(){

@@ -1,5 +1,5 @@
 CXX = g++
-CXXFLAGS = -std=c++17 -pthread
+CXXFLAGS = -std=c++17 -pthread 
 
 SERVER = fsserver
 CLIENT = fsclient

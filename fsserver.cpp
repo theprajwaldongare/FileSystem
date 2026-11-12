@@ -191,7 +191,7 @@ string rm(FSNode* currentDir, string path, bool isRec) {
     FSNode* parentDir = traversePath(currentDir, path, targetName, errorMsg, true);
     
     if (!parentDir) return "rm: cannot remove '" + path + "': " + errorMsg + "\n";
-    if (targetName == "." || targetName == "..") return "rm: refusing to remove '.' or '..' directory\n";
+    if (targetName == "." || targetName == "..") return "rm: cannot remove '.' or '..' directory\n";
     
     auto it = parentDir->children.find(targetName);
     if (it == parentDir->children.end()) return "rm: cannot remove '" + path + "': No such file or directory\n";
@@ -230,7 +230,7 @@ void eachClient(int clientSocket) {
 
         int bytesRead = read(clientSocket, buffer, sizeof(buffer));
         if (bytesRead <= 0) {
-            cout << "[Server] A client disconnected.\n";
+            cout << "A client disconnected.\n";
             break; 
         }
 
@@ -248,7 +248,7 @@ void eachClient(int clientSocket) {
             if(arg.empty()){
                 response="mkdir: missing operand\n";
             }else{
-                // response=mkdir(currentDir,arg);
+    
                 response = "";
                 
                 string res = mkdir(currentDir, arg);
@@ -310,7 +310,7 @@ void eachClient(int clientSocket) {
             if(arg.empty()){
                 response="touch: missing file name\n";
             }else{
-                // response=touch(currentDir,arg);
+                
                 response = "";
                 
                 string res = touch(currentDir, arg);
@@ -451,7 +451,7 @@ FSNode* loadData(int fd, FSNode* parent) {
     return node;
 }
 
-void closeServer(int sig){
+void closeServer(int){
     
     fsLock.lock();
 
@@ -459,7 +459,7 @@ void closeServer(int sig){
 
     if(fd!=-1){
         saveData(root,fd);
-        cout << "[Server] Data saved\n";
+        cout << "Data saved\n";
         close(fd);
 
     } else{
@@ -485,7 +485,7 @@ int main() {
     int fd=open("fsData.bin",O_RDONLY);
 
     if (fd != -1) {
-        cout << "[Server] Restoring file system...\n";
+        cout << "Restoring file system...\n";
         root = loadData(fd, nullptr);
         close(fd);
     } else {
@@ -503,14 +503,14 @@ int main() {
     bind(serverFd, (struct sockaddr*)&server_addr, sizeof(server_addr));
     listen(serverFd, 5); 
 
-    cout << "[Server] Listening on " << SocketPath << "...\n";
+    cout << "Listening on " << SocketPath << "...\n";
 
 
     while (true) {
         int clientSocket = accept(serverFd, NULL, NULL);
         if (clientSocket < 0) continue; 
         
-        cout << "[Server] A new client shell connected!\n";
+        cout << "A new client shell connected!\n";
 
         thread(eachClient, clientSocket).detach();
     }
